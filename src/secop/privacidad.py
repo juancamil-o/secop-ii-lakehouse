@@ -7,6 +7,10 @@ Rules, applied before anything is written (bronze included):
    "PERSONA NATURAL" and the document is dropped. The pipeline keeps only a keyed hash of the
    document (HMAC-SHA256), which is enough to notice that the contractor changed (a transfer,
    "cesión") without storing who it is. The key ("sal") lives in AWS SSM, not in the code.
+3. In free-text fields (descriptions, purposes), numbers that look like an ID document are
+   replaced: after words like "C.C.", "cédula" or "identificado", and any long bare number
+   (7 to 12 digits, also phone numbers). Names inside free text cannot be found reliably and
+   stay as SECOP publishes them; the dashboards do not show free text.
 """
 
 from __future__ import annotations
@@ -22,6 +26,18 @@ from .config import CAMPOS_SISTEMA, Dataset
 TIPOS_DOCUMENTO_EMPRESA = {"NIT"}
 NOMBRE_PERSONA_NATURAL = "PERSONA NATURAL"
 _NO_ALFANUMERICO = re.compile(r"[^0-9A-Z]")
+
+# A whole word ("C.C.", "cédula", "identificado"...), not letters inside another word.
+_MARCA_DOCUMENTO = (
+    r"\b(?:C\.?\s?C\.?|C[EÉ]DULA|IDENTIFICAD[OA]S?|DOCUMENTO|C\.?\s?E\.?|PASAPORTE"
+    r"|N\.?I\.?T\.?)(?![A-Za-zÁÉÍÓÚáéíóúÑñ])"
+)
+# 4 to 12 digits, with or without dots or commas between them: 1.234.567 or 1234567.
+_NUMERO_DOCUMENTO = r"\d(?:[.,]?\d){3,11}(?:\s?-\s?\d)?(?!\d)"
+_DOCUMENTO_CON_MARCA = re.compile(
+    rf"({_MARCA_DOCUMENTO}[^0-9]{{0,25}}?){_NUMERO_DOCUMENTO}", re.IGNORECASE
+)
+_NUMERO_LARGO = re.compile(r"(?<![\w.])\d{7,12}(?!\w)")
 
 
 def es_persona_natural(tipo_documento: str | None) -> bool:
@@ -41,6 +57,14 @@ def huella(documento: str | None, sal: str) -> str | None:
     if not limpio:
         return None
     return hmac.new(sal.encode(), limpio.encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def ocultar_documentos(texto: str | None) -> str | None:
+    """Mask ID numbers inside free text. Amounts like $14.290.000 are kept."""
+    if not texto:
+        return texto
+    texto = _DOCUMENTO_CON_MARCA.sub(lambda m: m.group(1) + "[documento]", texto)
+    return _NUMERO_LARGO.sub("[número]", texto)
 
 
 def a_texto(valor: Any) -> str | None:
@@ -63,6 +87,8 @@ def preparar_fila(dataset: Dataset, fila: dict[str, Any], sal: str) -> dict[str,
     salida: dict[str, str | None] = {}
     for columna in dataset.columnas:
         salida[CAMPOS_SISTEMA.get(columna, columna)] = a_texto(fila.get(columna))
+    for columna in dataset.texto_libre:
+        salida[columna] = ocultar_documentos(salida.get(columna))
 
     if dataset.nombre == "contratos":
         documento = salida.get("documento_proveedor")

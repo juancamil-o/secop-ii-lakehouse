@@ -8,6 +8,7 @@ What it guarantees:
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Iterator
@@ -55,15 +56,22 @@ class SocrataClient:
         return f"https://{self.dominio}/resource/{dataset_id}.json"
 
     def paginas(
-        self, dataset_id: str, *, select: str, where: str | None, order: str
+        self,
+        dataset_id: str,
+        *,
+        select: str,
+        where: str | None,
+        order: str,
+        tam_pagina: int | None = None,
     ) -> Iterator[list[dict[str, Any]]]:
         """Yield every page of the query. Stops after the first short page."""
+        limite = tam_pagina or self.tam_pagina
         offset = 0
         while True:
             params: dict[str, Any] = {
                 "$select": select,
                 "$order": order,
-                "$limit": self.tam_pagina,
+                "$limit": limite,
                 "$offset": offset,
             }
             if where:
@@ -71,9 +79,9 @@ class SocrataClient:
             filas = self._get(dataset_id, params)
             if filas:
                 yield filas
-            if len(filas) < self.tam_pagina:
+            if len(filas) < limite:
                 return
-            offset += self.tam_pagina
+            offset += limite
 
     def _get(self, dataset_id: str, params: dict[str, Any]) -> list[dict[str, Any]]:
         url = self.url(dataset_id)
@@ -82,7 +90,9 @@ class SocrataClient:
                 resp = self.session.get(url, params=params, timeout=self.timeout)
             except (requests.ConnectionError, requests.Timeout) as exc:
                 if intento == self.max_intentos:
-                    raise SocrataError(f"{dataset_id}: sin respuesta tras {intento} intentos") from exc
+                    raise SocrataError(
+                        f"{dataset_id}: sin respuesta tras {intento} intentos"
+                    ) from exc
                 self._esperar(intento, None, f"{type(exc).__name__}")
                 continue
 
@@ -105,10 +115,8 @@ class SocrataClient:
     def _esperar(self, intento: int, retry_after: str | None, motivo: str) -> None:
         espera = self.espera_base * 2 ** (intento - 1)
         if retry_after:
-            try:
+            with contextlib.suppress(ValueError):
                 espera = max(espera, float(retry_after))
-            except ValueError:
-                pass
         espera = min(espera, 120.0)
         log.warning("Socrata %s; reintento %d en %.0f s", motivo, intento, espera)
         self.dormir(espera)

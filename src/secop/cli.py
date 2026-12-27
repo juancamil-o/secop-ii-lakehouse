@@ -32,10 +32,16 @@ def _imprimir(resumenes: list[extraccion.Resumen]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="secop", description=__doc__.splitlines()[0])
-    parser.add_argument("--destino", default=os.environ.get("SECOP_DESTINO", "data"),
-                        help="carpeta local o s3://bucket (por defecto: data)")
-    parser.add_argument("--fecha-corte", default=None,
-                        help="fecha de la foto, YYYY-MM-DD (por defecto: hoy en Colombia)")
+    parser.add_argument(
+        "--destino",
+        default=os.environ.get("SECOP_DESTINO", "data"),
+        help="carpeta local o s3://bucket (por defecto: data)",
+    )
+    parser.add_argument(
+        "--fecha-corte",
+        default=None,
+        help="fecha de la foto, YYYY-MM-DD (por defecto: hoy en Colombia)",
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="comando", required=True)
 
@@ -52,8 +58,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("historia", help="historia completa de ciertos contratos")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--ids-archivo", type=Path, help="un id_contrato por línea")
-    g.add_argument("--desde-silver", metavar="FECHA_CORTE",
-                   help="contratos con cambios de esa partición de silver")
+    g.add_argument(
+        "--desde-silver",
+        metavar="FECHA_CORTE",
+        help="contratos con cambios de esa partición de silver",
+    )
 
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -71,8 +80,14 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif args.comando == "backfill":
         resumenes = extraccion.correr_rango(
-            almacen, _cliente(), sal, fecha_corte,
-            fechas.leer_fecha(args.desde), fechas.leer_fecha(args.hasta), datasets, args.por,
+            almacen,
+            _cliente(),
+            sal,
+            fecha_corte,
+            fechas.leer_fecha(args.desde),
+            fechas.leer_fecha(args.hasta),
+            datasets,
+            args.por,
         )
     else:
         if args.ids_archivo:

@@ -18,6 +18,7 @@ datosDelMesPasado.json
 
 # dbt
 dbt/target/
+dbt/target_athena/
 dbt/logs/
 dbt/dbt_packages/
 dbt/.user.yml
@@ -40,6 +41,3 @@ Thumbs.db
 .vscode/
 
 keys.txt
-
-# dbt packages (installed by dbt deps)
-dbt/dbt_packages/

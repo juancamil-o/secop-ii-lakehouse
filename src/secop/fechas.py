@@ -6,7 +6,7 @@ the tz database of the machine (or of the Lambda runtime).
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 
 ZONA_COLOMBIA = timezone(timedelta(hours=-5), name="America/Bogota")
 FORMATO_SOQL = "%Y-%m-%dT%H:%M:%S"
@@ -39,7 +39,7 @@ def inicio_dia_local(dia: date) -> str:
 def inicio_dia_utc(dia: date) -> str:
     """Colombia midnight converted to UTC, for Socrata system fields (:updated_at)."""
     local = datetime.combine(dia, time.min, tzinfo=ZONA_COLOMBIA)
-    return local.astimezone(timezone.utc).strftime(FORMATO_SOQL)
+    return local.astimezone(UTC).strftime(FORMATO_SOQL)
 
 
 def ventana(fecha_corte: date, dias: int) -> dict[str, str]:

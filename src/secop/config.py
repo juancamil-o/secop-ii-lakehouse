@@ -34,6 +34,11 @@ class Dataset:
     columna_contrato: str | None = "id_contrato"
     # Columns derived by the pipeline (see privacidad.py).
     derivadas: tuple[str, ...] = ()
+    # Free-text columns: ID numbers written inside them are masked (see privacidad.py).
+    texto_libre: tuple[str, ...] = ()
+    # Rows per request. Contract rows are large (about 4 KB of JSON each), so their pages are
+    # smaller: a 10,000-row page is about 40 MB and fits a small Lambda.
+    tam_pagina: int = 50_000
 
     @property
     def columnas_silver(self) -> tuple[str, ...]:
@@ -46,24 +51,63 @@ CONTRATOS = Dataset(
     id_socrata="jbjy-vk9h",
     titulo="SECOP II - Contratos Electrónicos",
     columnas=(
-        "id_contrato", "proceso_de_compra", "referencia_del_contrato", "estado_contrato",
-        "nombre_entidad", "nit_entidad", "codigo_entidad", "departamento", "ciudad",
-        "localizaci_n", "orden", "sector", "rama", "entidad_centralizada",
-        "codigo_de_categoria_principal", "descripcion_del_proceso", "objeto_del_contrato",
-        "tipo_de_contrato", "modalidad_de_contratacion", "justificacion_modalidad_de",
-        "fecha_de_firma", "fecha_de_inicio_del_contrato", "fecha_de_fin_del_contrato",
-        "duraci_n_del_contrato", "dias_adicionados", "el_contrato_puede_ser_prorrogado",
-        "fecha_de_notificaci_n_de_prorrogaci_n", "ultima_actualizacion",
-        "liquidaci_n", "fecha_inicio_liquidacion", "fecha_fin_liquidacion",
-        "tipodocproveedor", "documento_proveedor", "proveedor_adjudicado", "es_grupo", "es_pyme",
-        "valor_del_contrato", "valor_de_pago_adelantado", "valor_facturado",
-        "valor_pendiente_de_pago", "valor_pagado", "valor_amortizado", "valor_pendiente_de",
-        "valor_pendiente_de_ejecucion", "saldo_cdp", "saldo_vigencia",
-        "habilita_pago_adelantado", "origen_de_los_recursos", "destino_gasto",
-        "presupuesto_general_de_la_nacion_pgn", "sistema_general_de_participaciones",
+        "id_contrato",
+        "proceso_de_compra",
+        "referencia_del_contrato",
+        "estado_contrato",
+        "nombre_entidad",
+        "nit_entidad",
+        "codigo_entidad",
+        "departamento",
+        "ciudad",
+        "localizaci_n",
+        "orden",
+        "sector",
+        "rama",
+        "entidad_centralizada",
+        "codigo_de_categoria_principal",
+        "descripcion_del_proceso",
+        "objeto_del_contrato",
+        "tipo_de_contrato",
+        "modalidad_de_contratacion",
+        "justificacion_modalidad_de",
+        "fecha_de_firma",
+        "fecha_de_inicio_del_contrato",
+        "fecha_de_fin_del_contrato",
+        "duraci_n_del_contrato",
+        "dias_adicionados",
+        "el_contrato_puede_ser_prorrogado",
+        "fecha_de_notificaci_n_de_prorrogaci_n",
+        "ultima_actualizacion",
+        "liquidaci_n",
+        "fecha_inicio_liquidacion",
+        "fecha_fin_liquidacion",
+        "tipodocproveedor",
+        "documento_proveedor",
+        "proveedor_adjudicado",
+        "es_grupo",
+        "es_pyme",
+        "valor_del_contrato",
+        "valor_de_pago_adelantado",
+        "valor_facturado",
+        "valor_pendiente_de_pago",
+        "valor_pagado",
+        "valor_amortizado",
+        "valor_pendiente_de",
+        "valor_pendiente_de_ejecucion",
+        "saldo_cdp",
+        "saldo_vigencia",
+        "habilita_pago_adelantado",
+        "origen_de_los_recursos",
+        "destino_gasto",
+        "presupuesto_general_de_la_nacion_pgn",
+        "sistema_general_de_participaciones",
         "sistema_general_de_regal_as",
         "recursos_propios_alcald_as_gobernaciones_y_resguardos_ind_genas_",
-        "recursos_de_credito", "recursos_propios", "espostconflicto", "urlproceso",
+        "recursos_de_credito",
+        "recursos_propios",
+        "espostconflicto",
+        "urlproceso",
     ),
     # The contracts dataset is reloaded in full every day, so its system fields are useless
     # for increments. ultima_actualizacion and fecha_de_firma are business dates in Colombia time.
@@ -71,18 +115,27 @@ CONTRATOS = Dataset(
     filtro_ventana="fecha_de_firma >= '{desde_local}' OR ultima_actualizacion >= '{desde_local}'",
     filtro_rango="fecha_de_firma >= '{desde}' AND fecha_de_firma < '{hasta}'",
     derivadas=("proveedor_hash", "es_persona_natural"),
+    texto_libre=("descripcion_del_proceso", "objeto_del_contrato", "justificacion_modalidad_de"),
+    tam_pagina=10_000,
 )
 
 ADICIONES = Dataset(
     nombre="adiciones",
     id_socrata="cb9c-h8sn",
     titulo="SECOP II - Adiciones",
-    columnas=("identificador", "id_contrato", "tipo", "descripcion", "fecharegistro",
-              ":updated_at"),
+    columnas=(
+        "identificador",
+        "id_contrato",
+        "tipo",
+        "descripcion",
+        "fecharegistro",
+        ":updated_at",
+    ),
     orden=":id",
     # Append-only dataset: :updated_at says when a row reached the portal.
     filtro_ventana=":updated_at >= '{desde_utc}'",
     filtro_rango="fecharegistro >= '{desde}' AND fecharegistro < '{hasta}'",
+    texto_libre=("descripcion",),
 )
 
 MODIFICACIONES = Dataset(
@@ -90,17 +143,28 @@ MODIFICACIONES = Dataset(
     id_socrata="u8cx-r425",
     titulo="SECOP II - Modificaciones a contratos",
     columnas=(
-        "identificador_modificacion", "id_contrato", "estado_modificacion",
-        "fecha_creacion", "fecha_de_aprobacion", "fecha_de_carga",
-        "valor_modificacion", "dias_extendidos", "fecha_inicio_contrato", "fecha_fin_contrato",
-        "proposito_modificacion", "descripcion", "numero_version",
-        "version_anterior_del_contrato", ":updated_at",
+        "identificador_modificacion",
+        "id_contrato",
+        "estado_modificacion",
+        "fecha_creacion",
+        "fecha_de_aprobacion",
+        "fecha_de_carga",
+        "valor_modificacion",
+        "dias_extendidos",
+        "fecha_inicio_contrato",
+        "fecha_fin_contrato",
+        "proposito_modificacion",
+        "descripcion",
+        "numero_version",
+        "version_anterior_del_contrato",
+        ":updated_at",
     ),
     orden=":id",
     # This dataset arrives one or two months late. Filtering by :updated_at (portal arrival
     # time) instead of the approval date is what lets late rows in.
     filtro_ventana=":updated_at >= '{desde_utc}'",
     filtro_rango="fecha_de_aprobacion >= '{desde}' AND fecha_de_aprobacion < '{hasta}'",
+    texto_libre=("proposito_modificacion", "descripcion"),
 )
 
 SUSPENSIONES = Dataset(
@@ -108,13 +172,19 @@ SUSPENSIONES = Dataset(
     id_socrata="u99c-7mfm",
     titulo="SECOP II - Suspensiones de Contratos",
     columnas=(
-        "id_contrato", "tipo", "fecha_de_creacion", "fecha_de_aprobacion",
-        "proposito_de_la_modificacion", "fecha_de_inicio_del_contrato",
-        "fecha_de_fin_del_contrato", ":updated_at",
+        "id_contrato",
+        "tipo",
+        "fecha_de_creacion",
+        "fecha_de_aprobacion",
+        "proposito_de_la_modificacion",
+        "fecha_de_inicio_del_contrato",
+        "fecha_de_fin_del_contrato",
+        ":updated_at",
     ),
     orden=":id",
     filtro_ventana=":updated_at >= '{desde_utc}'",
     filtro_rango="fecha_de_creacion >= '{desde}' AND fecha_de_creacion < '{hasta}'",
+    texto_libre=("proposito_de_la_modificacion",),
 )
 
 # Only used for the 50 % additions check: the process gives the base price when the pipeline
@@ -124,9 +194,16 @@ PROCESOS = Dataset(
     id_socrata="p6dx-8zbt",
     titulo="SECOP II - Procesos de Contratación",
     columnas=(
-        "id_del_proceso", "id_del_portafolio", "id_contrato", "precio_base",
-        "valor_total_adjudicacion", "modalidad_de_contratacion", "fecha_de_publicacion_del",
-        "adjudicado", "estado_del_procedimiento", "numero_de_lotes",
+        "id_del_proceso",
+        "id_del_portafolio",
+        "id_contrato",
+        "precio_base",
+        "valor_total_adjudicacion",
+        "modalidad_de_contratacion",
+        "fecha_de_publicacion_del",
+        "adjudicado",
+        "estado_del_procedimiento",
+        "numero_de_lotes",
     ),
     orden=":id",
     filtro_ventana=None,

@@ -21,7 +21,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -118,12 +118,16 @@ class Extractor:
         reemplazados += self.almacen.borrar_origen(silver, origen)
 
         inicio = time.monotonic()
-        ingestado_en = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        ingestado_en = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
         select = ",".join(ds.columnas)
         paginas = filas_total = 0
         for filtro in filtros:
             for pagina in self.cliente.paginas(
-                ds.id_socrata, select=select, where=filtro, order=ds.orden
+                ds.id_socrata,
+                select=select,
+                where=filtro,
+                order=ds.orden,
+                tam_pagina=ds.tam_pagina,
             ):
                 filas = [preparar_fila(ds, f, self.sal) for f in pagina]
                 if al_leer:
@@ -149,7 +153,9 @@ class Extractor:
             id_corrida=self.id_corrida,
         )
         self.almacen.escribir_json(
-            self.almacen.ruta("meta", "corridas", f"fecha_corte={fc}", f"{ds.nombre}-{origen}.json"),
+            self.almacen.ruta(
+                "meta", "corridas", f"fecha_corte={fc}", f"{ds.nombre}-{origen}.json"
+            ),
             asdict(resumen),
         )
         return resumen
@@ -170,7 +176,11 @@ class Extractor:
             self.almacen.escribir_bytes(
                 f"{bronze}/{nombre}.json.gz", gzip.compress(lineas.encode("utf-8"), mtime=0)
             )
-        meta = {"ingestado_en": ingestado_en, "id_corrida": self.id_corrida, "origen_extraccion": origen}
+        meta = {
+            "ingestado_en": ingestado_en,
+            "id_corrida": self.id_corrida,
+            "origen_extraccion": origen,
+        }
         columnas = {
             c: [meta[c]] * len(filas) if c in meta else [f.get(c) for f in filas]
             for c in ds.columnas_silver
@@ -276,11 +286,13 @@ def ids_con_cambios(almacen: Almacen, fecha_corte: date) -> list[str]:
     tabla = almacen.leer_parquet(carpeta, ["id_contrato", "dias_adicionados", "estado_contrato"])
     if tabla is None:
         return []
-    return sorted({f["id_contrato"] for f in tabla.to_pylist() if f["id_contrato"] and tiene_cambios(f)})
+    return sorted(
+        {f["id_contrato"] for f in tabla.to_pylist() if f["id_contrato"] and tiene_cambios(f)}
+    )
 
 
 def obtener_sal(destino: str) -> str:
-    """Key for the contractor hash. SECOP_SAL wins; locally a random key is kept in <destino>/.sal."""
+    """Key for the contractor hash: SECOP_SAL, or locally a random key kept in <destino>/.sal."""
     sal = os.environ.get("SECOP_SAL")
     if sal:
         return sal

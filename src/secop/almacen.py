@@ -25,7 +25,9 @@ class Almacen:
         self.destino = destino
         if destino.startswith("s3://"):
             region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
-            self.fs: pafs.FileSystem = pafs.S3FileSystem(region=region) if region else pafs.S3FileSystem()
+            self.fs: pafs.FileSystem = (
+                pafs.S3FileSystem(region=region) if region else pafs.S3FileSystem()
+            )
             self.base = destino[len("s3://") :].rstrip("/")
             self.es_local = False
         else:
@@ -55,7 +57,8 @@ class Almacen:
 
     def escribir_bytes(self, ruta: str, datos: bytes) -> None:
         self._crear_carpeta(ruta)
-        with self.fs.open_output_stream(ruta) as salida:
+        # compression=None: pyarrow would gzip ".gz" paths again (the bytes are already gzip).
+        with self.fs.open_output_stream(ruta, compression=None) as salida:
             salida.write(datos)
 
     def escribir_json(self, ruta: str, objeto: object) -> None:
