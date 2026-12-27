@@ -1,32 +1,34 @@
-from datetime import date, datetime
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+import os
+
 from dateutil.relativedelta import relativedelta
-import duckdb
-import os 
+
+# Colombia no tiene horario de verano: UTC-5 todo el año.
+ZONA_COLOMBIA = timezone(timedelta(hours=-5))
+
+# Carpeta (o prefijo S3) donde transformacion.py escribe un Parquet por día.
+SILVER_GLOB = os.getenv("SILVER_GLOB", "datos/*.parquet")
 
 
-con = duckdb.connect()
-DEFAULT_DELTA_PATH = "Silver"  # o "Silver" si esa es la actual
+def hoy_colombia():
+    return datetime.now(ZONA_COLOMBIA).date()
+
 
 def ayer():
-    ayer = datetime.now() - timedelta(days=1)
-    return ayer.strftime("%Y-%m-%d")
-
+    return (hoy_colombia() - timedelta(days=1)).strftime("%Y-%m-%d")
 
 
 def hoy():
-    return str(date.today())
-
+    return str(hoy_colombia())
 
 
 def primer_y_ultimo_dia_mes_pasado():
-    hoy = date.today()
+    hoy = hoy_colombia()
     # Primer día del mes pasado
     primer_dia = (hoy.replace(day=1) - relativedelta(months=1))
     # Último día del mes pasado = primer día de este mes - 1 día
     ultimo_dia = hoy.replace(day=1) - timedelta(days=1)
     return primer_dia, ultimo_dia
-
 
 
 def queryEntidadesXCiudad(ciudad):
@@ -36,20 +38,21 @@ def queryEntidadesXCiudad(ciudad):
     }
 
 
-
 def queryEntidadesXDepartamento(departamento, orden):
     return {
-    "$select": "distinct nombre_entidad",
-    "$where": f"departamento='{departamento}' AND orden != '{orden}'"
+        "$select": "distinct nombre_entidad",
+        "$where": f"departamento='{departamento}' AND orden != '{orden}'"
     }
 
 
+# Las consultas a Socrata ya no llevan $limit: extract.py pagina con $limit/$offset
+# y un $order estable, así no se pierden filas cuando un día trae muchos contratos.
 
 def queryFechaDeFirmaDia(dia):
     return {
         "$select": "*",
         "$where": f"fecha_de_firma between '{dia}T00:00:00' and '{dia}T23:59:59'",
-        "$limit": 500000
+        "$order": "id_contrato",
     }
 
 
@@ -58,76 +61,79 @@ def queryFechaDeFirmaMesPasado():
     return {
         "$select": "*",
         "$where": f"fecha_de_firma between '{primer_dia}T00:00:00' and '{ultimo_dia}T23:59:59'",
-         "$limit": 500000
+        "$order": "id_contrato",
     }
 
 
-#Load 
+# Consultas locales con DuckDB sobre los Parquet diarios.
+# Antes leían '{DELTA_PATH}' como texto literal (faltaba la f) y una carpeta Delta
+# que el proyecto ya no escribe.
+
+def _consultar(sql):
+    import duckdb
+
+    with duckdb.connect() as con:
+        return con.execute(sql).fetchdf()
+
 
 def queryTopDiezEntidadesQueMasContrataron():
-    con = duckdb.connect()
-    df = con.execute("""
-        SELECT nombre_entidad, SUM(valor_del_contrato) AS total_contratado
-        FROM delta_scan('{DELTA_PATH}')
+    df = _consultar(f"""
+        SELECT nombre_entidad, SUM(TRY_CAST(valor_del_contrato AS DOUBLE)) AS total_contratado
+        FROM read_parquet('{SILVER_GLOB}')
         GROUP BY nombre_entidad
         ORDER BY total_contratado DESC
         LIMIT 10;
-    """).fetchdf()
+    """)
     print(df)
 
+
 def queryTopDiezSectoresQueMasContrataron():
-    df = con.execute("""
-        SELECT sector,
-               SUM(valor_del_contrato) AS total_contratado
-        FROM delta_scan('{DELTA_PATH}')
-        GROUP BY sector
+    df = _consultar(f"""
+        SELECT COALESCE(NULLIF(TRIM(sector), ''), 'SIN_SECTOR') AS sector,
+               SUM(TRY_CAST(valor_del_contrato AS DOUBLE)) AS total_contratado
+        FROM read_parquet('{SILVER_GLOB}')
+        GROUP BY 1
         ORDER BY total_contratado DESC
         LIMIT 10;
-    """).fetchdf()
+    """)
     print(df)
 
 
 def queryPorcentajePorTipoDeContrato():
-    con = duckdb.connect()
-    df = con.execute("""
+    df = _consultar(f"""
+        WITH c AS (
+            SELECT tipo_de_contrato, TRY_CAST(valor_del_contrato AS DOUBLE) AS valor
+            FROM read_parquet('{SILVER_GLOB}')
+        )
         SELECT tipo_de_contrato,
-               SUM(valor_del_contrato) AS total_contratado,
-               ROUND(
-                   100.0 * SUM(valor_del_contrato) / 
-                   (SELECT SUM(valor_del_contrato) FROM 'Silver/part-*.snappy.parquet'),
-                   2
-               ) AS porcentaje
-        FROM 'Silver/part-*.snappy.parquet'
+               SUM(valor) AS total_contratado,
+               ROUND(100.0 * SUM(valor) / (SELECT SUM(valor) FROM c), 2) AS porcentaje
+        FROM c
         GROUP BY tipo_de_contrato
         ORDER BY total_contratado DESC;
-    """).fetchdf()
+    """)
     print(df)
 
+
 def querySectoresUnicos():
-    con = duckdb.connect()
-    df = con.execute("""
+    df = _consultar(f"""
         SELECT DISTINCT sector
-        FROM 'Silver/part-*.snappy.parquet'
+        FROM read_parquet('{SILVER_GLOB}')
         WHERE sector IS NOT NULL
         ORDER BY sector;
-    """).fetchdf()
+    """)
     print(df)
 
 
 def queryNumeroDeRegistros():
-    con = duckdb.connect()
-    df = con.execute("""
+    df = _consultar(f"""
         SELECT COUNT(*) AS total_registros
-        FROM 'Silver/fecha_firma_dia=2025-08-05/part-*.snappy.parquet';
-    """).fetchdf()
-    print(df)
-
-def queryall():
-    df = con.execute("""SELECT * FROM read_parquet('datos/*.parquet');
-    """).fetchdf()
+        FROM read_parquet('{SILVER_GLOB}');
+    """)
     print(df)
 
 
-
-
-
+if __name__ == "__main__":
+    queryTopDiezEntidadesQueMasContrataron()
+    queryTopDiezSectoresQueMasContrataron()
+    queryPorcentajePorTipoDeContrato()

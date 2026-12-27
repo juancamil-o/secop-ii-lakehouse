@@ -1,21 +1,27 @@
 # transformacion.py
+import json
 import os
-from datetime import date, timedelta
-import pandas as pd
+from datetime import timedelta
+
 import fsspec  # para NDJSON en S3
+import pandas as pd
+
+from queries import hoy_colombia
 
 DEFAULT_JSON_PATH = os.getenv("JSON_PATH", "datosDeHoy.json")
 DEFAULT_OUT_DIR   = os.getenv("OUT_DIR", "datos")  # puede ser "s3://mi-bucket/datos"
 DEFAULT_FORMAT    = os.getenv("OUT_FORMAT", "parquet")
 
-NUMERIC_COLS = ["nit_entidad", "documento_proveedor", "valor_del_contrato"]
+# Solo columnas que de verdad son números. documento_proveedor NO va aquí:
+# convertirlo a número borraba pasaportes y documentos con letras y quitaba ceros.
+NUMERIC_COLS = ["nit_entidad", "valor_del_contrato"]
 DATE_COL     = "fecha_de_firma"
 
 def _leer_json_flexible(path: str) -> pd.DataFrame:
     try:
-        return pd.read_json(path, lines=True)
+        return pd.read_json(path, lines=True, dtype=False)
     except ValueError:
-        return pd.read_json(path)
+        return pd.read_json(path, dtype=False)
 
 def _coerce_numeric(df: pd.DataFrame, cols=NUMERIC_COLS) -> pd.DataFrame:
     for c in cols:
@@ -39,7 +45,7 @@ def transformar_datos_del_dia(
     except (TypeError, ValueError):
         raise ValueError("dias_retro debe ser entero o convertible a entero")
 
-    fecha_str = (date.today() - timedelta(days=d)).strftime("%Y-%m-%d")
+    fecha_str = (hoy_colombia() - timedelta(days=d)).strftime("%Y-%m-%d")
 
     df = _leer_json_flexible(json_path).copy()
     if DATE_COL in df.columns:
@@ -49,6 +55,8 @@ def transformar_datos_del_dia(
         df["fecha_objetivo"] = fecha_str
 
     df = _coerce_numeric(df)
+    if "documento_proveedor" in df.columns:
+        df["documento_proveedor"] = df["documento_proveedor"].astype("string")
 
     # Construye la ruta de salida
     suffix = {"parquet": "parquet", "csv": "csv", "ndjson": "ndjson", "jsonl": "ndjson"}[out_format.lower()]
@@ -67,9 +75,7 @@ def transformar_datos_del_dia(
         # fsspec gestiona la conexión a S3
         with fsspec.open(out_path, "w", **(storage_options or {})) as f:
             for rec in df.to_dict(orient="records"):
-                # evita dependencias extra; usa json estándar
-                import json as _json
-                f.write(_json.dumps(rec, ensure_ascii=False) + "\n")
+                f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
 
     print(f"✅ Silver diario escrito: {out_path} ({len(df)} filas)")
     return out_path, len(df)

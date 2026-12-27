@@ -1,39 +1,42 @@
-# 🐍 Python
+# Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# 📦 Entornos virtuales
+*.py[cod]
+*.egg-info/
+.venv/
 venv/
-.env/
+.env
+.pytest_cache/
+.ruff_cache/
 
-# 💾 Archivos de datos locales
-*.json
-*.csv
-*.parquet
+# Local data (created by `secop extraer`; never committed)
+data/
+datos/
+datosDeHoy.json
+datosDelMesPasado.json
+*.duckdb
+*.duckdb.wal
 
-# 🧪 Resultados de pruebas o notebooks
-*.ipynb_checkpoints/
-artifacts/
-
-# 🪣 Almacenamiento de datos transformados
-Silver/
-
-# 🗑 Archivos temporales / del sistema
-.DS_Store
-Thumbs.db
-
-# 🚀 Spark / Delta logs y metadatos
-_metastore/
-spark-warehouse/
-.derby/
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
 logs/
 
-node_modules/
-yarn.lock
+# Lambda build output
+build/
 
-get-pip.py
-prueba.py
+# Terraform
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/terraform.tfvars
+infra/backend.tf
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
 
 keys.txt
