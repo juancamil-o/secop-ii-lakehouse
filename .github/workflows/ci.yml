@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-y-dbt:
+    name: Python, dbt (DuckDB) and Athena SQL
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -e ".[dev,dbt]"
+
+      - name: Lint
+        run: |
+          ruff check src tests scripts
+          ruff format --check src tests scripts
+
+      - name: dbt deps
+        working-directory: dbt
+        run: dbt deps
+
+      # Unit tests, plus `dbt build` on DuckDB over the masked public sample in tests/fixtures.
+      - name: Tests
+        run: pytest -v
+
+      # Same project, compiled for Athena with fake credentials: no AWS call is made.
+      - name: Compile for Athena
+        working-directory: dbt
+        env:
+          AWS_ACCESS_KEY_ID: ci
+          AWS_SECRET_ACCESS_KEY: ci
+          AWS_REGION: us-east-1
+          AWS_EC2_METADATA_DISABLED: "true"
+          SECOP_ATHENA_RESULTS: s3://ci-example/athena-results/
+          SECOP_GOLD_S3: s3://ci-example/gold/
+        run: >
+          dbt compile --target athena --no-populate-cache --target-path target_athena
+          --vars '{fecha_referencia: "2026-12-24"}'
+
+      - name: Check Athena SQL
+        run: python scripts/revisar_sql_athena.py dbt/target_athena
+
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.12"
+      - run: terraform fmt -check -recursive
+      # validate needs the package files to exist; the real ones come from scripts/build_lambda.sh.
+      - run: mkdir -p ../build && touch ../build/extraer.zip ../build/dbt.zip
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
