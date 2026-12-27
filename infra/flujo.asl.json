@@ -1,0 +1,89 @@
+{
+  "Comment": "SECOP II: extract the datasets in parallel, then run dbt. Any failure sends an alert.",
+  "StartAt": "Extraer",
+  "States": {
+    "Extraer": {
+      "Type": "Map",
+      "Comment": "One Lambda call per task: {dataset} for the daily window, or {dataset, desde, hasta} for a backfill.",
+      "ItemsPath": "$.tareas",
+      "MaxConcurrency": 4,
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "ExtraerDataset",
+        "States": {
+          "ExtraerDataset": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${extraer_arn}",
+              "Payload.$": "$"
+            },
+            "OutputPath": "$.Payload",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException",
+                  "SocrataError"
+                ],
+                "IntervalSeconds": 60,
+                "MaxAttempts": 2,
+                "BackoffRate": 2
+              }
+            ],
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.extraccion",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notificar" }
+      ],
+      "Next": "Transformar"
+    },
+    "Transformar": {
+      "Type": "Task",
+      "Comment": "dbt build on Athena: staging, history, gold views, quality tables and their tests.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${dbt_arn}",
+        "Payload": { "comando": "build" }
+      },
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notificar" }
+      ],
+      "End": true
+    },
+    "Notificar": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${alertas_arn}",
+        "Subject": "SECOP II: la carga fallo",
+        "Message.$": "States.JsonToString($.error)"
+      },
+      "Next": "Fallo"
+    },
+    "Fallo": {
+      "Type": "Fail",
+      "Error": "CargaFallida",
+      "Cause": "Ver el detalle de la ejecucion en Step Functions y los logs de la Lambda."
+    }
+  }
+}

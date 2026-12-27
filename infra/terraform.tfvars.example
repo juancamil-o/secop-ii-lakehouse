@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (ignored by git) and adjust.
+region = "us-east-1"
+prefijo = "secop"
+
+# Leave empty to use secop-ii-lakehouse-<account id>.
+nombre_bucket = ""
+
+# New gold database by default, so the original views keep working while you compare.
+# To replace the original views (same names and columns), use:
+#   base_gold       = "secop_gold"
+#   crear_base_gold = false
+base_gold       = "secop_gold_v2"
+crear_base_gold = true
+
+correo_alertas = ""
