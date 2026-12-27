@@ -26,7 +26,7 @@ desde_eventos as (
         -- A generic event with nothing in its text borrows the reading of its version, but only
         -- when it is the only event of that version (otherwise the change could be another's).
         e.tipo_evento is null and coalesce(despues.eventos_asociados = 1, false) as toma_version,
-        coalesce(cast(e.fecha_evento as date) < e.fecha_fin_vigente, false) as antes_del_fin,
+        {{ secop.termina_antes('e.fecha_evento', 'e.fecha_fin_vigente') }} as antes_del_fin,
         e.es_adicion,
         e.es_reduccion,
         e.es_prorroga,
@@ -48,6 +48,7 @@ desde_eventos as (
         despues.es_terminacion as v_terminacion,
         despues.regla as regla_version,
         e.fecha_fin_vigente,
+        e.valores_mandan,
         e.regla_evento
     from eventos as e
     left join versiones as antes
@@ -89,6 +90,8 @@ eventos_clasificados as (
         es_liquidacion,
         nullif(concat_ws('; ',
             regla_evento,
+            case when valores_mandan
+                then 'adición, reducción y prórroga leídas de los valores de la modificación' end,
             case when toma_version then 'tipo leído del cambio de valores: ' || regla_version end,
             case when es_terminacion and antes_del_fin
                 then 'terminó antes de la fecha de fin vigente (' || cast(fecha_fin_vigente as varchar) || ')'

@@ -41,6 +41,12 @@ models:
         data_tests: [unique, not_null]
       - name: motivo
         data_tests: [not_null]
+      - name: prioridad
+        description: alta (initial value seen on signing day), media (estimated), baja (special regime).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [alta, media, baja]
       - name: proporcion_adicionada
         data_tests:
           - dbt_utils.accepted_range:

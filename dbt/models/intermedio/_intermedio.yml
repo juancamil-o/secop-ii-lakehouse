@@ -10,6 +10,17 @@ models:
   - name: int_versiones_base
     description: Version timeline per contract, read from the values (before events are linked).
 
+  - name: int_eventos_en_versiones
+    description: Each event with the version it produced and the version in force before it.
+    columns:
+      - name: id_evento
+        data_tests: [unique, not_null]
+      - name: como_se_asocio
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [por_id, por_tiempo]
+
 unit_tests:
   - name: clasifica_eventos_por_tipo_y_por_texto
     description: >
@@ -21,11 +32,13 @@ unit_tests:
         rows:
           - {id_evento: E1, id_contrato: C1, tipo_fuente: Modificacion General, descripcion: "Adición y prórroga al contrato", fecha_registro: "2026-12-20 10:00:00"}
           - {id_evento: E2, id_contrato: C1, tipo_fuente: Cesion, descripcion: "Cesión del contrato", fecha_registro: "2026-12-21 10:00:00"}
-          - {id_evento: E3, id_contrato: C2, tipo_fuente: Modificacion General, descripcion: "Terminación anticipada de mutuo acuerdo", fecha_registro: "2026-12-21 11:00:00"}
+          - {id_evento: E3, id_contrato: C2, tipo_fuente: Modificacion General, descripcion: "Terminar de común acuerdo el contrato", fecha_registro: "2026-12-21 11:00:00"}
           - {id_evento: E4, id_contrato: C2, tipo_fuente: Conclusion, fecha_registro: "2026-12-22 11:00:00"}
           - {id_evento: E5, id_contrato: C3, tipo_fuente: Adicion en el valor, descripcion: "Otro texto", fecha_registro: "2026-12-22 12:00:00"}
           - {id_evento: E6, id_contrato: C3, tipo_fuente: Modificacion General, descripcion: "Adición cancelada", fecha_registro: "2026-12-23 12:00:00"}
-          - {id_evento: E8, id_contrato: C3, tipo_fuente: No definido, descripcion: "Ajuste de obligaciones", fecha_registro: "2026-12-23 13:00:00"}
+          - {id_evento: E8, id_contrato: C3, tipo_fuente: No definido, descripcion: "Se incluyen obligaciones adicionales", fecha_registro: "2026-12-23 13:00:00"}
+          - {id_evento: E9, id_contrato: C3, tipo_fuente: No definido, descripcion: "PS 2026 118 ADI NO. 1 PRO NO. 1", fecha_registro: "2026-12-23 14:00:00"}
+          - {id_evento: E10, id_contrato: C5, tipo_fuente: No definido, descripcion: "Se termina el contrato por finalización del plazo y se liquida", fecha_registro: "2026-12-23 15:00:00"}
       - input: ref('stg_modificaciones')
         rows:
           - {id_evento: E5, id_contrato: C3, estado_modificacion: Publicado, es_efectiva: true, fecha_aprobacion: "2026-12-22 13:00:00", valor_despues: 150}
@@ -37,37 +50,80 @@ unit_tests:
           - {id_evento: S2, id_contrato: C4, tipo_fuente: Reanudacion, fecha_creacion: "2026-12-24 08:00:00"}
     expect:
       rows:
-        - {id_evento: E1, fuente: adiciones, es_adicion: true, es_prorroga: true, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, tipo_evento: adicion+prorroga}
-        - {id_evento: E2, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: true, es_terminacion: false, es_terminacion_anticipada: false, tipo_evento: cesion}
-        - {id_evento: E3, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: true, tipo_evento: terminacion_anticipada}
-        - {id_evento: E4, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: true, es_terminacion_anticipada: false, tipo_evento: terminacion}
-        - {id_evento: E5, fuente: adiciones+modificaciones, es_adicion: true, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, tipo_evento: adicion}
-        - {id_evento: E8, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, tipo_evento: null}
-        - {id_evento: S1, fuente: suspensiones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, tipo_evento: suspension}
-        - {id_evento: S2, fuente: suspensiones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, tipo_evento: reanudacion}
+        - {id_evento: E1, fuente: adiciones, es_adicion: true, es_prorroga: true, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: adicion+prorroga}
+        - {id_evento: E2, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: true, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: cesion}
+        - {id_evento: E3, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: true, es_liquidacion: false, tipo_evento: terminacion_anticipada}
+        - {id_evento: E4, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: true, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: terminacion}
+        - {id_evento: E5, fuente: adiciones+modificaciones, es_adicion: true, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: adicion}
+        - {id_evento: E8, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: null}
+        - {id_evento: E9, fuente: adiciones, es_adicion: true, es_prorroga: true, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: adicion+prorroga}
+        - {id_evento: E10, fuente: adiciones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: true, es_terminacion_anticipada: false, es_liquidacion: true, tipo_evento: terminacion+liquidacion}
+        - {id_evento: S1, fuente: suspensiones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: suspension}
+        - {id_evento: S2, fuente: suspensiones, es_adicion: false, es_prorroga: false, es_cesion: false, es_terminacion: false, es_terminacion_anticipada: false, es_liquidacion: false, tipo_evento: reanudacion}
 
   - name: arma_versiones_desde_fotos_y_modificaciones
     description: >
       A snapshot that repeats the last state adds no version; a modification raises value and
       end date (adición + prórroga); a missing value does not hide a change; state changes
-      give suspension, restart and early termination.
+      give suspension, restart and early termination; a first snapshot that shows a finished
+      contract after its modifications is a termination.
     model: int_versiones_base
     given:
       - input: ref('int_contrato_estados')
         rows:
-          - {id_contrato: C1, valido_desde: "2026-01-10 09:00:00", fuente_estado: foto_diaria, valor: 100, fecha_fin: "2026-06-30", dias_adicionados: 0, estado: En ejecución, estado_grupo: activo, proveedor_hash: h1, cambio_estado: false, cambio_proveedor: false, orden_fuente: 2, desempate: "2026-01-10"}
-          - {id_contrato: C1, valido_desde: "2026-03-01 10:00:00", fuente_estado: modificacion, id_evento_estado: M1, valor: 150, fecha_fin: "2026-08-30", dias_adicionados: 61, cambio_estado: false, cambio_proveedor: false, orden_fuente: 1, desempate: M1}
-          - {id_contrato: C1, valido_desde: "2026-03-02 10:00:00", fuente_estado: modificacion, id_evento_estado: M2, fecha_fin: "2026-08-30", cambio_estado: false, cambio_proveedor: false, orden_fuente: 1, desempate: M2}
-          - {id_contrato: C1, valido_desde: "2026-03-03 10:00:00", fuente_estado: foto_diaria, valor: 150, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: Modificado, estado_grupo: activo, estado_grupo_anterior: activo, proveedor_hash: h1, cambio_estado: false, cambio_proveedor: false, orden_fuente: 2, desempate: "2026-03-03"}
-          - {id_contrato: C1, valido_desde: "2026-03-10 10:00:00", fuente_estado: modificacion, id_evento_estado: M3, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, cambio_estado: false, cambio_proveedor: false, orden_fuente: 1, desempate: M3}
-          - {id_contrato: C1, valido_desde: "2026-04-01 10:00:00", fuente_estado: foto_diaria, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: Suspendido, estado_grupo: suspendido, estado_grupo_anterior: activo, proveedor_hash: h1, cambio_estado: true, cambio_proveedor: false, orden_fuente: 2, desempate: "2026-04-01"}
-          - {id_contrato: C1, valido_desde: "2026-05-01 10:00:00", fuente_estado: foto_diaria, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: En ejecución, estado_grupo: activo, estado_grupo_anterior: suspendido, proveedor_hash: h1, cambio_estado: true, cambio_proveedor: false, orden_fuente: 2, desempate: "2026-05-01"}
-          - {id_contrato: C1, valido_desde: "2026-06-01 10:00:00", fuente_estado: foto_diaria, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: terminado, estado_grupo: terminado, estado_grupo_anterior: activo, proveedor_hash: h1, cambio_estado: true, cambio_proveedor: false, orden_fuente: 2, desempate: "2026-06-01"}
+          - {id_contrato: C1, valido_desde: "2026-01-10 09:00:00", fuente_estado: foto_diaria, valor: 100, fecha_fin: "2026-06-30", dias_adicionados: 0, estado: En ejecución, estado_grupo: activo, proveedor_hash: h1, orden_fuente: 2, desempate: "2026-01-10"}
+          - {id_contrato: C1, valido_desde: "2026-03-01 10:00:00", fuente_estado: modificacion, id_evento_estado: M1, valor: 150, fecha_fin: "2026-08-30", dias_adicionados: 61, orden_fuente: 1, desempate: M1}
+          - {id_contrato: C1, valido_desde: "2026-03-02 10:00:00", fuente_estado: modificacion, id_evento_estado: M2, fecha_fin: "2026-08-30", orden_fuente: 1, desempate: M2}
+          - {id_contrato: C1, valido_desde: "2026-03-03 10:00:00", fuente_estado: foto_diaria, valor: 150, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: Modificado, estado_grupo: activo, proveedor_hash: h1, orden_fuente: 2, desempate: "2026-03-03"}
+          - {id_contrato: C1, valido_desde: "2026-03-10 10:00:00", fuente_estado: modificacion, id_evento_estado: M3, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, orden_fuente: 1, desempate: M3}
+          - {id_contrato: C1, valido_desde: "2026-04-01 10:00:00", fuente_estado: foto_diaria, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: Suspendido, estado_grupo: suspendido, proveedor_hash: h1, orden_fuente: 2, desempate: "2026-04-01"}
+          - {id_contrato: C1, valido_desde: "2026-05-01 10:00:00", fuente_estado: foto_diaria, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: En ejecución, estado_grupo: activo, proveedor_hash: h1, orden_fuente: 2, desempate: "2026-05-01"}
+          - {id_contrato: C1, valido_desde: "2026-06-01 10:00:00", fuente_estado: foto_diaria, valor: 180, fecha_fin: "2026-08-30", dias_adicionados: 61, estado: terminado, estado_grupo: terminado, proveedor_hash: h1, orden_fuente: 2, desempate: "2026-06-01"}
+          - {id_contrato: C2, valido_desde: "2026-02-01 10:00:00", fuente_estado: modificacion, id_evento_estado: M10, valor: 100, fecha_fin: "2026-05-31", dias_adicionados: 30, orden_fuente: 1, desempate: M10}
+          - {id_contrato: C2, valido_desde: "2026-04-01 10:00:00", fuente_estado: modificacion, id_evento_estado: M11, valor: 130, fecha_fin: "2026-07-31", dias_adicionados: 91, orden_fuente: 1, desempate: M11}
+          - {id_contrato: C2, valido_desde: "2026-06-15 10:00:00", fuente_estado: foto_diaria, valor: 130, fecha_fin: "2026-07-31", dias_adicionados: 91, estado: terminado, estado_grupo: terminado, proveedor_hash: h2, orden_fuente: 2, desempate: "2026-06-15"}
     expect:
       rows:
-        - {version: 1, valido_hasta: "2026-03-01 10:00:00", valor: 100, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
-        - {version: 2, valido_hasta: "2026-03-10 10:00:00", valor: 150, dif_adicion: true, dif_prorroga: true, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
-        - {version: 3, valido_hasta: "2026-04-01 10:00:00", valor: 180, dif_adicion: true, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
-        - {version: 4, valido_hasta: "2026-05-01 10:00:00", valor: 180, dif_adicion: false, dif_prorroga: false, dif_suspension: true, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
-        - {version: 5, valido_hasta: "2026-06-01 10:00:00", valor: 180, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: true, dif_terminacion_anticipada: false, dif_terminacion: false}
-        - {version: 6, valido_hasta: null, valor: 180, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: true, dif_terminacion: false}
+        - {id_contrato: C1, version: 1, valido_hasta: "2026-03-01 10:00:00", valor: 100, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C1, version: 2, valido_hasta: "2026-03-10 10:00:00", valor: 150, dif_adicion: true, dif_prorroga: true, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C1, version: 3, valido_hasta: "2026-04-01 10:00:00", valor: 180, dif_adicion: true, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C1, version: 4, valido_hasta: "2026-05-01 10:00:00", valor: 180, dif_adicion: false, dif_prorroga: false, dif_suspension: true, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C1, version: 5, valido_hasta: "2026-06-01 10:00:00", valor: 180, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: true, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C1, version: 6, valido_hasta: null, valor: 180, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: true, dif_terminacion: false}
+        - {id_contrato: C2, version: 1, valido_hasta: "2026-04-01 10:00:00", valor: 100, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C2, version: 2, valido_hasta: "2026-06-15 10:00:00", valor: 130, dif_adicion: true, dif_prorroga: true, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: false, dif_terminacion: false}
+        - {id_contrato: C2, version: 3, valido_hasta: null, valor: 130, dif_adicion: false, dif_prorroga: false, dif_suspension: false, dif_reanudacion: false, dif_terminacion_anticipada: true, dif_terminacion: false}
+
+  - name: asocia_eventos_a_la_version_que_explican
+    description: >
+      A modification is linked by its id. Other events are linked to the next snapshot change,
+      even when the clocks differ by a few minutes, preferring a change of the same type.
+      An event with no later change stays unlinked.
+    model: int_eventos_en_versiones
+    given:
+      - input: ref('int_eventos')
+        rows:
+          - {id_evento: A1, id_contrato: C1, fecha_evento: "2026-02-27 09:00:00", trae_estado: false, es_adicion: true}
+          - {id_evento: G1, id_contrato: C1, fecha_evento: "2026-03-28 09:00:00", trae_estado: false}
+          - {id_evento: S1, id_contrato: C1, fecha_evento: "2026-04-01 10:10:00", trae_estado: false, es_suspension: true}
+          - {id_evento: X1, id_contrato: C1, fecha_evento: "2026-05-20 09:00:00", trae_estado: false}
+          - {id_evento: M1, id_contrato: C2, fecha_evento: "2026-02-01 10:00:00", trae_estado: true, es_adicion: true}
+          - {id_evento: T1, id_contrato: C3, fecha_evento: "2026-06-01 09:00:00", trae_estado: false, es_adicion: true}
+      - input: ref('int_versiones_base')
+        rows:
+          - {id_contrato: C1, version: 1, valido_desde: "2026-01-10 09:00:00", valido_hasta: "2026-03-01 10:00:00", fuente_estado: foto_diaria}
+          - {id_contrato: C1, version: 2, valido_desde: "2026-03-01 10:00:00", valido_hasta: "2026-04-01 10:00:00", fuente_estado: foto_diaria, dif_adicion: true}
+          - {id_contrato: C1, version: 3, valido_desde: "2026-04-01 10:00:00", fuente_estado: foto_diaria, dif_suspension: true}
+          - {id_contrato: C2, version: 1, valido_desde: "2026-01-05 09:00:00", valido_hasta: "2026-02-01 10:00:00", fuente_estado: foto_diaria}
+          - {id_contrato: C2, version: 2, valido_desde: "2026-02-01 10:00:00", fuente_estado: modificacion, id_evento_estado: M1, dif_adicion: true}
+          - {id_contrato: C3, version: 1, valido_desde: "2026-01-01 09:00:00", valido_hasta: "2026-06-02 09:00:00", fuente_estado: foto_diaria}
+          - {id_contrato: C3, version: 2, valido_desde: "2026-06-02 09:00:00", valido_hasta: "2026-06-04 09:00:00", fuente_estado: foto_diaria, dif_suspension: true}
+          - {id_contrato: C3, version: 3, valido_desde: "2026-06-04 09:00:00", fuente_estado: foto_diaria, dif_adicion: true}
+    expect:
+      rows:
+        - {id_evento: A1, version_asociada: 2, version_vigente: 1, como_se_asocio: por_tiempo}
+        - {id_evento: G1, version_asociada: 3, version_vigente: 2, como_se_asocio: por_tiempo}
+        - {id_evento: S1, version_asociada: 3, version_vigente: 2, como_se_asocio: por_tiempo}
+        - {id_evento: X1, version_asociada: null, version_vigente: 3, como_se_asocio: null}
+        - {id_evento: M1, version_asociada: 2, version_vigente: 1, como_se_asocio: por_id}
+        - {id_evento: T1, version_asociada: 3, version_vigente: 2, como_se_asocio: por_tiempo}

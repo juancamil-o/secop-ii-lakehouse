@@ -13,10 +13,7 @@ with fotos as (
         dias_adicionados,
         estado,
         estado_grupo,
-        estado_grupo_anterior,
         proveedor_hash,
-        cambio_estado,
-        cambio_proveedor,
         fecha_de_firma,
         2 as orden_fuente,
         cast(fecha_corte as varchar) as desempate
@@ -34,10 +31,7 @@ modificaciones as (
         dias_adicionados_despues as dias_adicionados,
         cast(null as varchar) as estado,
         cast(null as varchar) as estado_grupo,
-        cast(null as varchar) as estado_grupo_anterior,
         cast(null as varchar) as proveedor_hash,
-        false as cambio_estado,
-        false as cambio_proveedor,
         cast(null as timestamp) as fecha_de_firma,
         1 as orden_fuente,
         id_evento as desempate

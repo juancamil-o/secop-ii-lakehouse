@@ -20,7 +20,7 @@ eventos as (
         -- "Conclusion" before the end date in force is an early termination.
         bool_or(
             es_terminacion_anticipada
-            or (es_terminacion and coalesce(cast(fecha_evento as date) < fecha_fin_vigente, false))
+            or (es_terminacion and {{ secop.termina_antes('fecha_evento', 'fecha_fin_vigente') }})
         ) as ev_terminacion_anticipada,
         bool_or(es_terminacion) as ev_terminacion,
         bool_or(es_liquidacion) as ev_liquidacion

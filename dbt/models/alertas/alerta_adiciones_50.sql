@@ -97,6 +97,12 @@ calculo as (
 select
     *,
     round(100 * proporcion_adicionada, 1) as pct_adicionado,
+    -- Where to look first: special regimes may not have the cap, and estimates are less sure.
+    case
+        when regimen_especial then 'baja'
+        when fuente_valor_inicial = 'foto del día de la firma' then 'alta'
+        else 'media'
+    end as prioridad,
     'Las adiciones suman ' || cast(round(100 * proporcion_adicionada, 1) as varchar)
         || ' % del valor inicial (' || fuente_valor_inicial || '). La Ley 80 de 1993, art. 40, '
         || 'pone un tope de 50 % para las adiciones.'

@@ -29,19 +29,6 @@ unicas as (
             order by fecha_corte, ingestado_en
         ) as n
     from fotos
-),
-
-con_anterior as (
-    select
-        *,
-        lag(estado_grupo) over (
-            partition by id_contrato order by observado_en, fecha_corte, ingestado_en
-        ) as estado_grupo_anterior,
-        lag(proveedor_hash) over (
-            partition by id_contrato order by observado_en, fecha_corte, ingestado_en
-        ) as proveedor_hash_anterior
-    from unicas
-    where n = 1
 )
 
 select
@@ -53,10 +40,7 @@ select
     dias_adicionados,
     estado,
     estado_grupo,
-    estado_grupo_anterior,
     proveedor_hash,
-    fecha_de_firma,
-    -- Only fotos know the state and the contractor, so these changes are read between fotos.
-    coalesce(estado_grupo <> estado_grupo_anterior, false) as cambio_estado,
-    coalesce(proveedor_hash <> proveedor_hash_anterior, false) as cambio_proveedor
-from con_anterior
+    fecha_de_firma
+from unicas
+where n = 1

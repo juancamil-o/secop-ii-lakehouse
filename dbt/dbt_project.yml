@@ -21,6 +21,11 @@ vars:
   umbral_adiciones: 0.5
   # A first snapshot this close to the signing date counts as the signed version.
   dias_tolerancia_firma: 7
+  # Linking events to the change they explain (see int_eventos_en_versiones).
+  minutos_desfase: 15
+  dias_espera_cambio: 7
+  # An end more than this many days before the end date in force is an early termination.
+  dias_margen_terminacion: 7
 
 models:
   secop:
