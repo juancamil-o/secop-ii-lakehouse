@@ -25,21 +25,21 @@ The data is public. People who work as contractors are not named anywhere (see
 ## Architecture
 
 ```mermaid
-flowchart LR
-    API["datos.gov.co<br/>(Socrata API)"]
+flowchart TB
+    API["datos.gov.co (Socrata API)"]
     subgraph AWS
         SCH["EventBridge Scheduler<br/>every day, 06:00 Bogotá"] --> SF["Step Functions"]
-        SF -->|"Map: one call per dataset"| LX["Lambda: extraction<br/>(Python)"]
+        SF -->|"1. Map: one call per dataset"| LX["Lambda: extraction (Python)"]
+        SF -->|"2. then"| LD["Lambda: dbt build"]
+        SF -.->|"on failure"| SNS["SNS email"]
         LX --> BR[("S3 bronze<br/>NDJSON.gz")]
         LX --> SI[("S3 silver<br/>Parquet")]
-        SF -->|"then"| LD["Lambda: dbt build"]
         LD --> ATH["Athena + Glue catalog"]
         SI --> ATH
-        ATH --> GO[("S3 gold<br/>history, views,<br/>quality, alert")]
-        SF -.->|"on failure"| SNS["SNS email"]
+        ATH --> GO[("S3 gold<br/>history, views, quality, alert")]
     end
     API --> LX
-    GO --> MB["Metabase<br/>(EC2)"]
+    GO --> MB["Metabase (EC2)"]
 ```
 
 | Layer  | What it holds | Written by |
