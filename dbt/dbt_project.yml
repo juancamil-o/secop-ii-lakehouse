@@ -1,0 +1,46 @@
+name: secop
+version: "2.0.0"
+config-version: 2
+profile: secop
+require-dbt-version: [">=1.10.0", "<2.0.0"]
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Date the gold views report on. Empty = D-2 in Colombia time, computed when the view is
+  # queried (same rule as the original Athena views). Tests pin it to a fixed day.
+  fecha_referencia: null
+  # Additions above this share of the initial value are flagged (Ley 80 de 1993, art. 40).
+  umbral_adiciones: 0.5
+  # A first snapshot this close to the signing date counts as the signed version.
+  dias_tolerancia_firma: 7
+
+models:
+  secop:
+    staging:
+      +materialized: view
+    intermedio:
+      +materialized: table
+    historial:
+      +materialized: table
+    gold:
+      +materialized: view
+    calidad:
+      +materialized: table
+    alertas:
+      +materialized: table
+
+seeds:
+  secop:
+    dim_departamento:
+      +column_types:
+        departamento_norm: varchar
+        codigo_departamento: varchar
+        nombre_departamento: varchar

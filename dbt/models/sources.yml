@@ -1,0 +1,29 @@
+version: 2
+
+sources:
+  - name: silver
+    description: >
+      Parquet files written by the Python extractor: one folder per dataset and per run date
+      (fecha_corte=YYYY-MM-DD). All columns are text on purpose; staging models type them with
+      TRY_CAST. In AWS these are Glue tables with partition projection (see infra/glue.tf).
+    schema: "{{ env_var('SECOP_SILVER_DATABASE', 'secop_silver') }}"
+    meta:
+      # Used by dbt-duckdb only. Athena reads the Glue tables.
+      external_location: >-
+        read_parquet('{{ env_var('SECOP_DATA_DIR', 'data') }}/silver/{name}/*/*.parquet',
+        hive_partitioning = true, hive_types_autocast = false, union_by_name = true)
+    tables:
+      - name: contratos
+        description: SECOP II - Contratos Electrónicos (jbjy-vk9h). One row per contract and run.
+      - name: adiciones
+        description: SECOP II - Adiciones (cb9c-h8sn). Change events with a source type.
+      - name: modificaciones
+        description: >
+          SECOP II - Modificaciones a contratos (u8cx-r425). Value, extra days and end date after
+          each modification. Arrives one or two months late.
+      - name: suspensiones
+        description: SECOP II - Suspensiones de Contratos (u99c-7mfm). Suspensions and restarts.
+      - name: procesos
+        description: >
+          SECOP II - Procesos de Contratación (p6dx-8zbt), only for contracts that show changes.
+          Gives the base price when the signed value was never observed.

@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: contrato_versiones
+    description: >
+      Every version of every contract (slowly changing dimension, type 2). A new version starts
+      when the value, the end date, the added days, the state group or the contractor changes.
+      Versions come from the daily snapshots and from published modifications.
+    columns:
+      - name: id_contrato
+        data_tests: [not_null]
+      - name: version
+        description: 1, 2, 3... in time order within each contract.
+        data_tests: [not_null]
+      - name: valido_desde
+        description: When this version started (Colombia time).
+        data_tests: [not_null]
+      - name: valido_hasta
+        description: When the next version started. NULL for the current version.
+      - name: es_actual
+        data_tests: [not_null]
+      - name: tipo_cambio
+        description: >
+          What created the version: firma, primera_observacion, or change types joined with "+"
+          (adicion, reduccion, prorroga, reduccion_plazo, suspension, reanudacion, cesion,
+          terminacion_anticipada, terminacion, liquidacion), or otro.
+        data_tests: [not_null]
+      - name: fuente_estado
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [foto_diaria, modificacion]
+      - name: regla
+        description: In plain words, why the version got its type.
+
+  - name: historial_cambios
+    description: >
+      One row per change: each source event, the signing day when it was observed, and the
+      changes only the daily snapshots show. Before/after value and end date, the change type
+      and the rule that classified it.
+    columns:
+      - name: id_cambio
+        data_tests: [unique, not_null]
+      - name: id_contrato
+        data_tests: [not_null]
+      - name: fecha_cambio
+        data_tests: [not_null]
+      - name: tipo_cambio
+        data_tests: [not_null]
+      - name: fuente
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - adiciones
+                  - modificaciones
+                  - adiciones+modificaciones
+                  - suspensiones
+                  - foto_diaria
+                  - modificacion

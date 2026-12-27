@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secop-ii-lakehouse"
+version = "2.0.0"
+description = "Daily lakehouse of Colombia's public contracts (SECOP II) with every change tracked."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Juan Camilo Pimienta Gómez" }]
+dependencies = [
+  "requests>=2.31",
+  # pyarrow 17 is the newest release with wheels for Intel Macs; Lambda uses manylinux wheels.
+  "pyarrow>=17",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.8",
+  "duckdb>=1.1",
+]
+dbt = [
+  "dbt-core>=1.10,<2",
+  "dbt-duckdb>=1.10",
+  "dbt-athena>=1.10",
+]
+
+[project.scripts]
+secop = "secop.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "dbt: runs dbt against DuckDB (slower, needs the [dbt] extra)",
+  "red: calls the real datos.gov.co API",
+]
+addopts = "-m 'not red'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: dq_registros_marcados
+    description: >
+      Records that broke a quality rule, with the reason. Records are not deleted: unreadable
+      values become NULL (TRY_CAST) and this table keeps the original text in valor_observado.
+    columns:
+      - name: regla
+        description: Rule code. CT = contratos, EV = adiciones, MD = modificaciones, SU = suspensiones, HI = historial.
+        data_tests: [not_null]
+      - name: severidad
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [error, advertencia]
+      - name: motivo
+        data_tests: [not_null]
+
+  - name: dq_nulos_por_dia
+    description: Share of empty or unreadable values per run date, dataset and key column.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [fecha_corte, dataset, columna]
+    columns:
+      - name: pct_nulos
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+
+  - name: alerta_adiciones_50
+    description: >
+      Contracts whose additions are above 50 % of the initial value (Ley 80 de 1993, art. 40).
+      A flag for human review, not a finding: special-regime entities are not bound by the cap,
+      and the initial value is estimated when the signing day was not observed.
+    columns:
+      - name: id_contrato
+        data_tests: [unique, not_null]
+      - name: motivo
+        data_tests: [not_null]
+      - name: proporcion_adicionada
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.5
+                inclusive: false

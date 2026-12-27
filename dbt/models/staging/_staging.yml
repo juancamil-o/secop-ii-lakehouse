@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg_contratos
+    description: >
+      Contracts as seen by each daily run, typed with TRY_CAST. One row per contract and run
+      (the run windows overlap on purpose, so the same contract can appear several times).
+    columns:
+      - name: id_contrato
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: es_persona_natural
+        data_tests: [not_null]
+
+  - name: stg_adiciones
+    description: Change events, one row per event (newest copy kept).
+    columns:
+      - name: id_evento
+        data_tests: [unique, not_null]
+
+  - name: stg_modificaciones
+    description: Modifications with the contract values after each change, one row per modification.
+    columns:
+      - name: id_evento
+        data_tests: [unique, not_null]
+      - name: es_efectiva
+        data_tests: [not_null]
+
+  - name: stg_suspensiones
+    description: Suspensions and restarts, one row per event (id built from contract, type and time).
+    columns:
+      - name: id_evento
+        data_tests: [unique, not_null]
+      - name: tipo_fuente
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Suspension, Reanudacion]
+              config:
+                severity: warn
+
+  - name: stg_procesos
+    columns:
+      - name: id_del_proceso
+        data_tests: [unique, not_null]

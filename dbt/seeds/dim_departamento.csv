@@ -1,0 +1,37 @@
+departamento_norm,codigo_departamento,nombre_departamento
+AMAZONAS,91,Amazonas
+ANTIOQUIA,05,Antioquia
+ARAUCA,81,Arauca
+ATLANTICO,08,Atlántico
+BOLIVAR,13,Bolívar
+BOYACA,15,Boyacá
+CALDAS,17,Caldas
+CAQUETA,18,Caquetá
+CASANARE,85,Casanare
+CAUCA,19,Cauca
+CESAR,20,Cesar
+CHOCO,27,Chocó
+CORDOBA,23,Córdoba
+CUNDINAMARCA,25,Cundinamarca
+GUAINIA,94,Guainía
+LA GUAJIRA,44,La Guajira
+GUAVIARE,95,Guaviare
+HUILA,41,Huila
+MAGDALENA,47,Magdalena
+META,50,Meta
+NARINO,52,Nariño
+NORTE DE SANTANDER,54,Norte de Santander
+PUTUMAYO,86,Putumayo
+QUINDIO,63,Quindío
+RISARALDA,66,Risaralda
+SAN ANDRES PROVIDENCIA Y SANTA CATALINA,88,"San Andrés, Providencia y Santa Catalina"
+SAN ANDRES,88,"San Andrés, Providencia y Santa Catalina"
+SANTANDER,68,Santander
+SUCRE,70,Sucre
+TOLIMA,73,Tolima
+VALLE DEL CAUCA,76,Valle del Cauca
+VAUPES,97,Vaupés
+VICHADA,99,Vichada
+BOGOTA,11,Bogotá D.C.
+BOGOTA DC,11,Bogotá D.C.
+DISTRITO CAPITAL DE BOGOTA,11,Bogotá D.C.

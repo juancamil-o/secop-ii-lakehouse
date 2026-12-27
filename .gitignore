@@ -40,3 +40,6 @@ Thumbs.db
 .vscode/
 
 keys.txt
+
+# dbt packages (installed by dbt deps)
+dbt/dbt_packages/

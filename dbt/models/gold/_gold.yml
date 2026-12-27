@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: contratos_actual
+    description: Latest snapshot of each contract. Natural persons appear as PERSONA NATURAL.
+    columns:
+      - name: id_contrato
+        data_tests: [unique, not_null]
+      - name: sector
+        data_tests: [not_null]
+      - name: modalidad_de_contratacion
+        data_tests: [not_null]
+      - name: documento_proveedor
+        description: Only for companies (NIT). Always empty for natural persons.
+
+  - name: vw_contratos_por_departamento_cod
+    description: >
+      Contracts signed on the reference day (D-2, Colombia time) by department, with the DANE
+      code. Same name and columns as the view in the original article, so Metabase keeps working.
+    columns:
+      - name: codigo_departamento
+        description: DANE code, or NA when the department could not be mapped.
+        data_tests: [not_null]
+      - name: departamento_norm
+        data_tests: [unique]
+
+  - name: vw_contratos_por_sector
+    description: Contracts signed on the reference day by sector (SIN_SECTOR when empty).
+    columns:
+      - name: sector
+        data_tests: [unique, not_null]
+
+  - name: vw_modalidad_contratacion
+    description: Contracts signed on the reference day by procurement method.
+    columns:
+      - name: modalidad_de_contratacion
+        data_tests: [unique, not_null]
+
+  - name: vw_top10_entidades
+    description: The ten entities that signed the most value on the reference day.
+    columns:
+      - name: nombre_entidad
+        data_tests: [unique]
+
+  - name: vw_cambios_por_dia
+    description: Number of changes per day and type, and the value they added.
+    columns:
+      - name: dia
+        data_tests: [not_null]
+      - name: tipo_cambio
+        data_tests: [not_null]

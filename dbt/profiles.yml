@@ -1,0 +1,22 @@
+# No secrets here: everything comes from environment variables.
+# Local and CI use DuckDB over the Parquet files in data/silver; AWS uses Athena.
+secop:
+  target: "{{ env_var('DBT_TARGET', 'duckdb') }}"
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('SECOP_DUCKDB_PATH', 'secop.duckdb') }}"
+      schema: secop_gold
+      threads: 4
+
+    athena:
+      type: athena
+      region_name: "{{ env_var('AWS_REGION', 'us-east-1') }}"
+      database: awsdatacatalog
+      schema: "{{ env_var('SECOP_GOLD_DATABASE', 'secop_gold') }}"
+      work_group: "{{ env_var('SECOP_ATHENA_WORKGROUP', 'secop') }}"
+      s3_staging_dir: "{{ env_var('SECOP_ATHENA_RESULTS', 's3://change-me/athena-results/') }}"
+      s3_data_dir: "{{ env_var('SECOP_GOLD_S3', 's3://change-me/gold/') }}"
+      s3_data_naming: schema_table
+      threads: 4
+      num_retries: 2
